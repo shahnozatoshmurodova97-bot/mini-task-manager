@@ -17,6 +17,13 @@ class TaskManager(tk.Tk):
         self.yuklama = ttk.Label(self, font=("Segoe UI", 12, "bold"))
         self.yuklama.pack(pady=8)
 
+        qator = ttk.Frame(self)
+        qator.pack(fill="x", padx=8, pady=(0, 6))
+        ttk.Label(qator, text="Qidiruv:").pack(side="left")
+        self.qidiruv = tk.StringVar()
+        ttk.Entry(qator, textvariable=self.qidiruv).pack(
+            side="left", fill="x", expand=True, padx=6)
+        self.qidiruv.trace_add("write", lambda *_: self.royxatni_chizish())
 
         # Jadval va aylantirish chizig'i
         ramka = ttk.Frame(self)
@@ -26,7 +33,8 @@ class TaskManager(tk.Tk):
             show="headings", selectmode="browse")
         for ustun, sarlavha, eni in (("pid", "PID", 70), ("nomi", "Nomi", 280),
                                      ("cpu", "CPU %", 90), ("xotira", "Xotira (MB)", 120)):
-            self.jadval.heading(ustun, text=sarlavha)
+            self.jadval.heading(ustun, text=sarlavha,
+                                command=lambda u=ustun: self.saralash(u))
             self.jadval.column(ustun, width=eni)
         surgich = ttk.Scrollbar(ramka, command=self.jadval.yview)
         self.jadval.configure(yscrollcommand=surgich.set)
@@ -37,6 +45,7 @@ class TaskManager(tk.Tk):
                    command=self.tugatish).pack(pady=8)
 
         self.jarayonlar = []
+        self.saralash_ustuni, self.teskari = "xotira", True
         psutil.cpu_percent()  # birinchi o'lchov (boshlang'ich nuqta)
         self.yangilash()
 
@@ -56,13 +65,29 @@ class TaskManager(tk.Tk):
         self.jarayonlar = sorted(natija, key=lambda j: j[3], reverse=True)
         self.yuklama.config(
             text=f"CPU: {psutil.cpu_percent():.1f}%    "
-                 f"RAM: {psutil.virtual_memory().percent:.1f}%")
+                 f"RAM: {psutil.virtual_memory().percent:.1f}%    "
+                 f"Jarayonlar: {len(natija)}")
         self.royxatni_chizish()
         self.after(YANGILASH_MS, self.yangilash)
+
+    def saralash(self, ustun):
+        """Sarlavha bosilganda saralaydi, qayta bosilsa tartib almashadi."""
+        if ustun == self.saralash_ustuni:
+            self.teskari = not self.teskari
+        else:
+            self.saralash_ustuni = ustun
+            self.teskari = ustun in ("cpu", "xotira")
+        self.royxatni_chizish()
 
     def royxatni_chizish(self):
         """Qatorlarni joyida yangilaydi, shuning uchun tanlov yo'qolmaydi."""
         korinadigan = self.jarayonlar
+        matn = self.qidiruv.get().strip().lower()
+        korinadigan = [j for j in korinadigan if matn in j[1].lower()]
+        k = ("pid", "nomi", "cpu", "xotira").index(self.saralash_ustuni)
+        korinadigan = sorted(
+            korinadigan, reverse=self.teskari,
+            key=lambda j: j[k].lower() if k == 1 else j[k])
         yangi = {str(j[0]) for j in korinadigan}
         for iid in self.jadval.get_children():
             if iid not in yangi:
